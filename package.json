@@ -3,7 +3,7 @@
   "private": true,
   "description": "Claude の回答（Markdown）を見やすく表示するだけの静的ビューア。入力は保存も送信もしない。",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "serve": "python3 -m http.server 8000"
   }
 }

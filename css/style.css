@@ -163,6 +163,11 @@ body.is-dragging #input-pane { outline: 3px dashed var(--accent); outline-offset
 .md h5, .md h6 { font-size: .95rem; color: var(--muted); }
 .md a { color: var(--link); text-underline-offset: 2px; }
 .md a:not([href]) { color: inherit; text-decoration: none; }
+/* ページ内リンク（#見出し）: 飛び先の見出しが上端に貼り付かないよう余白を取り、着地点を一瞬ハイライト */
+.md :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 16px; }
+.md .anchor-hit { animation: anchor-hit 1.6s ease-out; border-radius: 4px; }
+.md .anchor-hit:focus { outline: none; }
+@keyframes anchor-hit { from { background: color-mix(in srgb, var(--link) 22%, transparent); } to { background: transparent; } }
 .md ul, .md ol { padding-left: 1.7em; margin: 0 0 1em; }
 .md li { margin: .2em 0; }
 .md li > p { margin: .3em 0; }

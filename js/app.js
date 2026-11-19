@@ -13,6 +13,7 @@
   var Mask = window.MDO.Mask;
   var Vault = window.MDO.Vault;
   var TableText = window.MDO.TableText;
+  var Slug = window.MDO.Slug;
 
   function $(sel) { return document.querySelector(sel); }
 
@@ -32,6 +33,11 @@
   /* ======================= サニタイズ設定 ======================= */
 
   var SAFE_HREF = /^(https?:|mailto:)/i;
+  var PAGE_HREF = /^#./;
+
+  // 見出しの id には接頭辞を付ける。ページ本体の id（#preview, #src など）と衝突させないため。
+  // リンク側は GitHub と同じ素の slug（#slug）のままでよい（クリック時に接頭辞を補って探す）。
+  var ANCHOR_PREFIX = 'mdo-';
 
   var purifyConfig = {
     RETURN_DOM_FRAGMENT: true,
@@ -135,10 +141,20 @@
   /* ----------- DOM の後処理 ----------- */
 
   function enhance(root) {
-    // リンク: http(s)/mailto のみ有効。外部で開くときは referrer を送らない
+    // 見出しに GitHub 互換の id を付ける（ページ内リンク #slug の飛び先）
+    var slugger = Slug.createSlugger();
+    root.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      var s = slugger(Mask.stripMarks(h.textContent));
+      if (s) h.id = ANCHOR_PREFIX + s;
+    });
+
+    // リンク: http(s)/mailto は別タブで開き referrer を送らない。#〜 はページ内リンク。それ以外は無効化
     root.querySelectorAll('a').forEach(function (a) {
       var href = a.getAttribute('href') || '';
-      if (SAFE_HREF.test(href)) {
+      if (PAGE_HREF.test(href)) {
+        a.removeAttribute('target');
+        a.classList.add('page-link');
+      } else if (SAFE_HREF.test(href)) {
         a.setAttribute('target', '_blank');
         a.setAttribute('rel', 'noopener noreferrer nofollow');
       } else {
@@ -329,6 +345,61 @@
     }
     copyText(text).then(function () { flash(btn, 'コピーしました', 'done'); },
                         function () { flash(btn, '失敗しました', 'fail'); });
+  });
+
+  /* ======================= ページ内リンク ======================= */
+
+  // #slug → プレビュー内の要素。見出しの自動 id（接頭辞つき）→ 見出し文そのままの指定 → 本文中の id / name 属性 の順に探す
+  function findAnchor(hash) {
+    var name = hash.slice(1);
+    try { name = decodeURIComponent(name); } catch (e) { /* 不正な %xx はそのまま */ }
+    var body = els.preview;
+    var byId = function (id) {
+      var el = document.getElementById(id);
+      return el && body.contains(el) ? el : null;
+    };
+    var hit = byId(ANCHOR_PREFIX + name) || byId(ANCHOR_PREFIX + Slug.slug(name));
+    if (hit) return hit;
+    var all = body.querySelectorAll('[id], a[name]');
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].id === name || all[i].getAttribute('name') === name) return all[i];
+    }
+    return null;
+  }
+
+  // ブラウザの「戻る／進む」でリンク前後の位置へ移動できるよう、履歴にはスクロール位置（数値）だけを積む。
+  // URL（#slug）は変えない: 見出し文＝入力内容の一部をブラウザ履歴に残さないため。
+  function scrollPos() { return { mdoTop: els.preview.scrollTop, mdoWinY: window.scrollY }; }
+  function restorePos(s) {
+    els.preview.scrollTop = s.mdoTop;
+    window.scrollTo(0, s.mdoWinY);
+  }
+
+  var hitTimer = 0;
+  els.preview.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('a.page-link');
+    if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    var target = findAnchor(a.getAttribute('href'));
+    if (!target) {
+      els.status.textContent = 'リンク先が見つかりません: ' + a.getAttribute('href');
+      return;
+    }
+    history.replaceState(scrollPos(), '');
+    target.scrollIntoView({ block: 'start' });
+    history.pushState(scrollPos(), '');
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+    var prev = els.preview.querySelector('.anchor-hit');
+    if (prev) prev.classList.remove('anchor-hit');
+    clearTimeout(hitTimer);
+    target.classList.add('anchor-hit');
+    hitTimer = setTimeout(function () { target.classList.remove('anchor-hit'); }, 1600);
+  });
+
+  window.addEventListener('popstate', function (ev) {
+    var s = ev.state;
+    if (s && typeof s.mdoTop === 'number') restorePos(s);
   });
 
   function flash(btn, msg, cls) {

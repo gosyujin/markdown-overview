@@ -17,6 +17,11 @@ Claude の回答（Markdown）を **見やすく表示するためだけ** の�
    - 「テキスト」は外枠なし・列区切り `│`・見出し下 `─┼─`。列は全角スペース（奇数幅は半角1つ）で揃える。等幅フォントで `─│┼` が全角幅になる日本語環境を想定
 4. ヘッダーの **[Raw | Mask]** で表示を切り替える。Mask では「マスク設定」の定義で語句を置換して表示する（コピーされる内容も置換後）。置換された語句には**黄色のマーカー**が付く（ブラウザ検索のオレンジと区別できる。コピーには影響しない）
 
+5. ページ内リンク `[文字](#見出し)` はクリックでその見出しへ移動する。ブラウザの「戻る」で元の位置に戻れる
+   - 見出しの飛び先名は GitHub と同じ規則（小文字化、記号削除、スペース→`-`、重複は `-1`, `-2`）。例: `### 0-1.request_to_sysbu.txt` → `#0-1request_to_sysbutxt`
+   - 本文中の `<a id="…">` / `<a name="…">` にも飛べる
+   - URL（`#…`）は書き換えない（見出し文をブラウザ履歴に残さないため）。履歴に積むのはスクロール位置だけ
+
 ### マスク定義の書式
 
 ```
@@ -36,7 +41,7 @@ Claude の回答（Markdown）を **見やすく表示するためだけ** の�
 | 入力内容 | メモリ（DOM）上のみ。`localStorage` / Cookie / IndexedDB は一切使わない。リロード・閉じると消える |
 | 外部通信 | しない。CSP（`connect-src 'none'`、`script-src 'self'`、`img-src data:`）で**ブラウザ側からも禁止** |
 | ライブラリ | CDN を使わず `vendor/` に同梱（実行時にサードパーティへアクセスしない） |
-| HTML の混入 | [DOMPurify](https://github.com/cure53/DOMPurify) でサニタイズ。外部画像は取得せずプレースホルダ表示。リンクは `http(s)` / `mailto` のみ有効（`noreferrer` 付き） |
+| HTML の混入 | [DOMPurify](https://github.com/cure53/DOMPurify) でサニタイズ。外部画像は取得せずプレースホルダ表示。リンクは `http(s)` / `mailto`（別タブ・`noreferrer` 付き）と、ページ内リンク `#見出し` のみ有効 |
 | マスク定義 | 同様にメモリ上のみ。永続化したい場合は、パスフレーズ付き**暗号化ファイル**（AES-256-GCM / PBKDF2-SHA256 60万回、ブラウザ内の Web Crypto で完結）として手元に保存し、次回読み込む |
 
 注意:
@@ -49,11 +54,12 @@ Claude の回答（Markdown）を **見やすく表示するためだけ** の�
 
 ```bash
 npm run serve   # http://localhost:8000
-npm test        # マスク処理・暗号化のユニットテスト
+npm test        # マスク処理・暗号化・slug のユニットテスト
 ```
 
 - `js/mask.js` … ルールのパースと置換（純粋関数）
 - `js/vault.js` … 暗号化／復号
+- `js/slug.js` … 見出し → ページ内リンク名（GitHub 互換 slug）
 - `js/app.js` … レンダリング・コピー・UI
 - `vendor/` … marked / DOMPurify / highlight.js（ライセンスは `vendor/LICENSE.*`）
 
