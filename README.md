@@ -53,7 +53,7 @@ Claude の回答（Markdown）を **見やすく表示するためだけ** の�
 ## 開発
 
 ```bash
-npm run serve   # http://localhost:8000
+npm run serve   # http://localhost:8802
 npm test        # マスク処理・暗号化・slug のユニットテスト
 ```
 
