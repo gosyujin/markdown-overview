@@ -30,11 +30,17 @@
     <button type="button" id="btn-theme" title="テーマ切り替え">自動</button>
   </header>
 
+  <!-- 表示中の文書の切り替え。タブの内容もメモリ上にしか置かない（リロードで全て消える） -->
+  <nav id="tabs" class="tabs" aria-label="文書タブ">
+    <div id="tab-list" class="tab-list" role="tablist" aria-label="読み込んだ文書"></div>
+    <button type="button" id="btn-new-tab" class="tab-new" title="新しいタブ" aria-label="新しいタブ">＋</button>
+  </nav>
+
   <main id="layout">
     <section id="input-pane" aria-label="入力">
       <div class="file-row">
         <label class="file-btn">
-          <input type="file" id="file" accept=".md,.markdown,.txt,.text,text/*">
+          <input type="file" id="file" multiple accept=".md,.markdown,.txt,.text,text/*">
           ファイルを選択
         </label>
         <button type="button" id="btn-paste">クリップボードから貼り付け</button>
@@ -52,7 +58,8 @@
         <ul>
           <li>コードブロックと表は、ホバー／フォーカスで「コピー」ボタンが出ます。</li>
           <li><b>Mask</b> に切り替えると、<b>マスク設定</b>の定義に従って語句を置換して表示します。</li>
-          <li>貼り付けた内容は、このタブのメモリ上にしか存在しません。</li>
+          <li>表示中のタブに内容があるときに読み込むと、<b>新しいタブ</b>で開きます（前の表示は消えません）。空のタブは <b>＋</b> で追加できます。</li>
+          <li>貼り付けた内容は、このページのメモリ上にしか存在しません（リロードすると全タブが消えます）。</li>
         </ul>
       </div>
       </div>
@@ -73,7 +80,7 @@
       <details class="dlg-sec" open>
         <summary>この定義はどこに保存される？</summary>
         <p>
-          <b>どこにも保存されません。</b>このタブのメモリ上だけに保持され、リロードや閉じると消えます（localStorage・Cookie・通信は使いません）。
+          <b>どこにも保存されません。</b>このページのメモリ上だけに保持され、リロードや閉じると消えます（localStorage・Cookie・通信は使いません）。
           毎回入力するのが面倒な場合は、下で<b>パスフレーズ付きの暗号化ファイル</b>として手元に保存し、次回そのファイルを読み込んでください。
           暗号化はお使いのブラウザ内（AES-256-GCM / PBKDF2）で完結します。
         </p>
@@ -105,6 +112,7 @@
   <script src="js/vault.js"></script>
   <script src="js/tabletext.js"></script>
   <script src="js/slug.js"></script>
+  <script src="js/tabtitle.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

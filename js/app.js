@@ -2,7 +2,7 @@
  * app.js — Markdown Overview 本体
  *
  * 方針:
- *  - 入力・マスク定義は DOM 上（メモリ）にしか置かない。localStorage / Cookie / IndexedDB / 通信は使わない。
+ *  - 入力（全タブぶん）・マスク定義はメモリ上にしか置かない。localStorage / Cookie / IndexedDB / 通信は使わない。
  *  - マスクは「Markdown ソース」に対して置換してからレンダリングする。
  *    こうすると見出し・コード・表・リンク等どこに現れた語句も一貫して置換され、コピーされる内容も表示と一致する。
  *  - 出力は DOMPurify でサニタイズ（貼り付けテキストに含まれる HTML / script は無効化）。
@@ -14,6 +14,7 @@
   var Vault = window.MDO.Vault;
   var TableText = window.MDO.TableText;
   var Slug = window.MDO.Slug;
+  var TabTitle = window.MDO.TabTitle;
 
   function $(sel) { return document.querySelector(sel); }
 
@@ -22,7 +23,7 @@
     modeRaw: $('#mode-raw'), modeMask: $('#mode-mask'),
     btnRules: $('#btn-rules'), rulesCount: $('#rules-count'),
     inputPane: $('#input-pane'), btnPaste: $('#btn-paste'), btnToggleSrc: $('#btn-toggle-src'), btnClear: $('#btn-clear'), btnTheme: $('#btn-theme'),
-    file: $('#file'),
+    file: $('#file'), tabList: $('#tab-list'), btnNewTab: $('#btn-new-tab'),
     dialog: $('#rules-dialog'), rulesSrc: $('#rules-src'), rulesInfo: $('#rules-info'),
     pass: $('#pass'), rulesFile: $('#rules-file'),
     saveEnc: $('#rules-save-enc'), savePlain: $('#rules-save-plain'), rulesClear: $('#rules-clear')
@@ -53,9 +54,16 @@
     renderTimer = setTimeout(render, 120);
   }
 
+  // 表示中のタブ（activeTab）を描画する。貼り付け欄の内容がそのタブの内容。
   function render() {
     clearTimeout(renderTimer);
     var raw = els.src.value;
+    if (activeTab.text !== raw) { activeTab.text = raw; activeTab.title = null; }
+    renderPreview(raw);
+    renderTabs();
+  }
+
+  function renderPreview(raw) {
     var maskedCount = 0;
 
     if (!raw.trim()) {
@@ -369,7 +377,8 @@
 
   // ブラウザの「戻る／進む」でリンク前後の位置へ移動できるよう、履歴にはスクロール位置（数値）だけを積む。
   // URL（#slug）は変えない: 見出し文＝入力内容の一部をブラウザ履歴に残さないため。
-  function scrollPos() { return { mdoTop: els.preview.scrollTop, mdoWinY: window.scrollY }; }
+  // タブをまたいで戻れるよう、どのタブの位置か（連番）も一緒に積む。
+  function scrollPos() { return { mdoTab: activeTab.id, mdoTop: els.preview.scrollTop, mdoWinY: window.scrollY }; }
   function restorePos(s) {
     els.preview.scrollTop = s.mdoTop;
     window.scrollTo(0, s.mdoWinY);
@@ -399,7 +408,11 @@
 
   window.addEventListener('popstate', function (ev) {
     var s = ev.state;
-    if (s && typeof s.mdoTop === 'number') restorePos(s);
+    if (!s || typeof s.mdoTop !== 'number') return;
+    var tab = tabById(s.mdoTab);
+    if (!tab) return; // そのタブは閉じられている
+    activateTab(tab);
+    restorePos(s);
   });
 
   function flash(btn, msg, cls) {
@@ -412,20 +425,175 @@
     }, 1500);
   }
 
+  /* ======================= タブ ======================= */
+
+  // 1 タブ = 1 文書。内容はこの配列（メモリ）にしか置かない。リロード・閉じると全て消える。
+  //   name: ファイルから開いたときのファイル名（無ければ本文から名前を作る）
+  //   title: タブに出す名前のキャッシュ（null なら作り直す）
+  var tabs = [];
+  var activeTab = null;
+  var tabSeq = 0;
+
+  function createTab() {
+    var tab = { id: ++tabSeq, name: '', text: '', scrollTop: 0, title: null };
+    tabs.push(tab);
+    return tab;
+  }
+
+  function tabById(id) {
+    for (var i = 0; i < tabs.length; i++) if (tabs[i].id === Number(id)) return tabs[i];
+    return null;
+  }
+
+  // タブ名は画面共有でも見える場所なので、Mask 中は本文と同じルールで置換してから作る
+  // （置換後に切り詰めるので、語句が途中で切れて一部だけ残ることもない）
+  function tabTitle(tab) {
+    if (tab.title === null) {
+      var masked = state.mode === 'mask';
+      var m = function (s) { return masked ? Mask.apply(s, state.rules).text : s; };
+      tab.title = tab.name ? m(tab.name) : TabTitle.fromText(m(tab.text));
+    }
+    return tab.title || (tab.text.trim() ? '無題' : '新しいタブ');
+  }
+  function resetTabTitles() { tabs.forEach(function (tab) { tab.title = null; }); }
+
+  function renderTabs() {
+    var hadFocus = els.tabList.contains(document.activeElement);
+    var nodes = tabs.map(function (tab) {
+      var on = tab === activeTab;
+      var title = tabTitle(tab);
+      var wrap = document.createElement('div');
+      wrap.className = on ? 'tab is-active' : 'tab';
+      wrap.setAttribute('role', 'presentation');
+      wrap.dataset.tab = tab.id;
+
+      var label = document.createElement('button');
+      label.type = 'button';
+      label.className = 'tab-label';
+      label.setAttribute('role', 'tab');
+      label.setAttribute('aria-selected', String(on));
+      label.setAttribute('aria-controls', 'preview');
+      label.tabIndex = on ? 0 : -1; // 矢印キーで移動する（Tab キーで止まるのは表示中のタブだけ）
+      label.textContent = title;
+      label.title = title;
+
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'tab-close';
+      close.tabIndex = on ? 0 : -1;
+      close.textContent = '×';
+      close.title = '閉じる';
+      close.setAttribute('aria-label', '「' + title + '」を閉じる');
+
+      wrap.appendChild(label);
+      wrap.appendChild(close);
+      return wrap;
+    });
+    els.tabList.replaceChildren.apply(els.tabList, nodes);
+    // 作り直しでフォーカスが外れるので、タブ列を操作していた場合は表示中のタブへ戻す
+    if (hadFocus) els.tabList.querySelector('.is-active .tab-label').focus();
+  }
+
+  // 表示中のタブの「いま」を控える（貼り付け欄の未反映の入力と、スクロール位置）
+  function saveActive() {
+    if (activeTab.text !== els.src.value) { activeTab.text = els.src.value; activeTab.title = null; }
+    activeTab.scrollTop = els.preview.scrollTop;
+  }
+
+  function showTab(tab) {
+    activeTab = tab;
+    els.src.value = tab.text;
+    render();
+    els.preview.scrollTop = tab.scrollTop;
+    els.tabList.querySelector('.is-active').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function activateTab(tab) {
+    if (tab === activeTab) return;
+    saveActive();
+    showTab(tab);
+  }
+
+  // 最後の 1 枚を閉じたら、空のタブを 1 枚残す
+  function closeTab(tab) {
+    var i = tabs.indexOf(tab);
+    if (i < 0) return;
+    tabs.splice(i, 1);
+    if (!tabs.length) createTab();
+    if (tab === activeTab) showTab(tabs[Math.min(i, tabs.length - 1)]);
+    else renderTabs();
+  }
+
+  // 読み込んだ内容を開く。表示中のタブが空ならそこへ、内容があれば新しいタブへ（前の表示を消さない）
+  function openText(text, name) {
+    saveActive();
+    var tab = activeTab.text.trim() ? createTab() : activeTab;
+    tab.name = name || '';
+    tab.text = text;
+    tab.title = null;
+    tab.scrollTop = 0;
+    showTab(tab);
+  }
+
+  function tabOfEvent(ev) {
+    var wrap = ev.target.closest && ev.target.closest('.tab');
+    return wrap ? tabById(wrap.dataset.tab) : null;
+  }
+
+  els.tabList.addEventListener('click', function (ev) {
+    var tab = tabOfEvent(ev);
+    if (!tab) return;
+    if (ev.target.closest('.tab-close')) closeTab(tab);
+    else activateTab(tab);
+  });
+
+  // 中クリックで閉じる（ブラウザのタブと同じ）
+  els.tabList.addEventListener('mousedown', function (ev) {
+    if (ev.button === 1 && tabOfEvent(ev)) ev.preventDefault(); // 自動スクロールを始めさせない
+  });
+  els.tabList.addEventListener('auxclick', function (ev) {
+    var tab = tabOfEvent(ev);
+    if (ev.button === 1 && tab) { ev.preventDefault(); closeTab(tab); }
+  });
+
+  // ← → / Home / End で切り替え、Delete で閉じる
+  els.tabList.addEventListener('keydown', function (ev) {
+    var tab = tabOfEvent(ev);
+    if (!tab || !ev.target.closest('.tab-label') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    var i = tabs.indexOf(tab);
+    var to = ev.key === 'ArrowRight' ? (i + 1) % tabs.length
+      : ev.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length
+      : ev.key === 'Home' ? 0
+      : ev.key === 'End' ? tabs.length - 1
+      : -1;
+    if (to >= 0) { ev.preventDefault(); activateTab(tabs[to]); }
+    else if (ev.key === 'Delete') { ev.preventDefault(); closeTab(tab); }
+  });
+
+  els.btnNewTab.addEventListener('click', function () { activateTab(createTab()); });
+
   /* ======================= 入力 ======================= */
 
   els.src.addEventListener('input', scheduleRender);
 
   var MAX_BYTES = 5 * 1024 * 1024;
 
-  function loadFile(file) {
-    if (!file) return;
-    if (file.size > MAX_BYTES) { els.status.textContent = 'ファイルが大きすぎます（5MBまで）'; return; }
-    file.text().then(setText);
+  // 複数ファイルは 1 ファイル 1 タブで、渡された順に開く
+  function loadFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    var ok = files.filter(function (f) { return f.size <= MAX_BYTES; });
+    var skipped = files.length - ok.length;
+    Promise.all(ok.map(function (f) { return f.text(); })).then(function (texts) {
+      texts.forEach(function (text, i) { openText(text, ok[i].name); });
+      if (skipped) {
+        els.status.textContent = files.length === 1 ? 'ファイルが大きすぎます（5MBまで）'
+          : '大きすぎるファイル ' + skipped + ' 件は読み込みませんでした（5MBまで）';
+      }
+    }, function () { els.status.textContent = 'ファイルを読み込めませんでした'; });
   }
 
   els.file.addEventListener('change', function () {
-    loadFile(els.file.files[0]);
+    loadFiles(els.file.files);
     els.file.value = ''; // 選択履歴を残さない
   });
 
@@ -444,12 +612,16 @@
     e.preventDefault();
     dragDepth = 0;
     document.body.classList.remove('is-dragging');
-    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) loadFile(f);
+    if (e.dataTransfer && e.dataTransfer.files) loadFiles(e.dataTransfer.files);
   });
 
+  // 「クリア」は表示中のタブを空にする（タブ自体は残す。タブごと消すのは ×）
   els.btnClear.addEventListener('click', function () {
-    setText('');
+    activeTab.name = '';
+    activeTab.title = null;
+    activeTab.scrollTop = 0;
+    els.src.value = '';
+    render();
   });
 
   function setSrcOpen(open) {
@@ -461,18 +633,15 @@
   }
   els.btnToggleSrc.addEventListener('click', function () { setSrcOpen(els.src.hidden); });
 
-  function setText(text) {
-    els.src.value = text;
-    render();
-  }
-
   // 「クリップボードから貼り付け」: 読み取り許可が得られない環境では、貼り付け欄を開いて手動貼り付けに誘導する
   els.btnPaste.addEventListener('click', function () {
     var p = navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject();
     p.then(function (t) {
       if (!t) { els.status.textContent = 'クリップボードが空です'; return; }
-      setText(t);
+      openText(t);
     }, function () {
+      // 手動貼り付けでも表示中の内容を壊さないよう、内容があれば空のタブを用意してから欄を開く
+      if (els.src.value.trim()) activateTab(createTab());
       setSrcOpen(true);
       els.status.textContent = '自動で読み取れませんでした。貼り付け欄に ⌘V / Ctrl+V で貼り付けてください';
     });
@@ -483,7 +652,7 @@
     var t = e.target;
     if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) return;
     var text = e.clipboardData && e.clipboardData.getData('text/plain');
-    if (text) { e.preventDefault(); setText(text); }
+    if (text) { e.preventDefault(); openText(text); }
   });
 
   /* ======================= モード / テーマ ======================= */
@@ -493,6 +662,7 @@
     document.body.dataset.mode = mode;
     els.modeRaw.setAttribute('aria-pressed', String(mode === 'raw'));
     els.modeMask.setAttribute('aria-pressed', String(mode === 'mask'));
+    resetTabTitles();
     render();
   }
   els.modeRaw.addEventListener('click', function () { setMode('raw'); });
@@ -524,7 +694,7 @@
     } else {
       info('有効 ' + p.rules.length + ' 件');
     }
-    if (state.mode === 'mask') scheduleRender();
+    if (state.mode === 'mask') { resetTabTitles(); scheduleRender(); }
   }
 
   els.rulesSrc.addEventListener('input', reparseRules);
@@ -591,6 +761,8 @@
   // ブラウザのフォーム復元で入力が残ることがあるため、起動時に必ず空にする
   els.src.value = '';
   els.rulesSrc.value = '';
+  activeTab = createTab();
+  renderTabs();
   reparseRules();
   document.body.dataset.mode = 'raw';
 })();

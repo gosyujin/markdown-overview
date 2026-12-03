@@ -114,6 +114,45 @@ button:focus-visible, .file-btn:focus-within, textarea:focus-visible, input:focu
 .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 700; }
 body[data-mode="mask"] .seg button[aria-pressed="true"] { background: #1a7f37; }
 
+/* ---------- タブ列（文書の切り替え） ---------- */
+/* 下端の線は inset の影で引く。表示中のタブは背景で線を隠し、下の入力バーとつながって見える。 */
+.tabs {
+  flex: none; display: flex; align-items: flex-end; gap: 4px;
+  padding: 5px 16px 0;
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+.tab-list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab-list::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 0 1 auto; width: 15rem; min-width: 7rem; display: flex; align-items: center;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0;
+  color: var(--muted);
+}
+.tab:hover { background: var(--btn-hover); }
+.tab.is-active { background: var(--panel); border-color: var(--border); color: var(--fg); box-shadow: inset 0 2px 0 var(--accent); }
+.tab-label, .tab-close, .tab-new { background: none; border: 0; cursor: pointer; }
+.tab-label {
+  flex: 1 1 auto; min-width: 0; padding: 5px 2px 5px 12px;
+  font-size: .82rem; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tab.is-active .tab-label { font-weight: 700; }
+.tab-close {
+  flex: none; width: 1.5rem; height: 1.5rem; margin-right: 4px; padding: 0;
+  border-radius: 4px; font-size: .95rem; line-height: 1; color: var(--muted);
+  opacity: 0; transition: opacity .12s;
+}
+.tab:hover .tab-close, .tab.is-active .tab-close, .tab-close:focus-visible { opacity: 1; }
+@media (hover: none) { .tab-close { opacity: 1; } }
+.tab-close:hover, .tab-new:hover { background: var(--border); color: var(--fg); }
+.tab-new {
+  flex: none; width: 1.75rem; height: 1.75rem; margin-bottom: 3px; padding: 0;
+  border-radius: 6px; font-size: 1rem; line-height: 1; color: var(--muted);
+}
+/* タブ列は横スクロールで外側のフォーカス枠が切れるので、内側に描く */
+.tab-label:focus-visible, .tab-close:focus-visible { outline-offset: -2px; }
+
 /* ---------- レイアウト（縦分割） ---------- */
 #layout { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 
@@ -283,7 +322,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .dlg .primary:hover { filter: brightness(1.08); background: var(--accent); }
 
 @media print {
-  .bar, #input-pane, .copy { display: none !important; }
+  .bar, .tabs, #input-pane, .copy { display: none !important; }
   body { display: block; background: #fff; }
   #preview { overflow: visible; padding: 0; }
 }
