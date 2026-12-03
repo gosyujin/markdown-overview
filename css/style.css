@@ -20,6 +20,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, .06);
   --mask-mark: #fff176;
   --mask-mark-fg: #24292f;
+  --selection: #b4d5fe;
 
   /* シンタックスハイライト */
   --t-keyword: #cf222e;
@@ -43,7 +44,7 @@
   --bg: #17171a; --panel: #1e1e22; --fg: #e6e6e6; --muted: #9aa0a6; --border: #33343a;
   --link: #6cb2ff; --accent: #f0884a; --accent-soft: #2a211b; --quote-bg: #231f1c;
   --icode-bg: #2b2420; --icode-fg: #ffb38a; --code-bg: #131316; --code-head: #1a1a1f;
-  --th-bg: #28282e; --zebra: #212126; --btn-bg: #26262b; --btn-hover: #31313a; --shadow: none; --mask-mark: #a68a00; --mask-mark-fg: #fff;
+  --th-bg: #28282e; --zebra: #212126; --btn-bg: #26262b; --btn-hover: #31313a; --shadow: none; --mask-mark: #a68a00; --mask-mark-fg: #fff; --selection: #264f78;
   --t-keyword: #ff7b72; --t-string: #a5d6ff; --t-number: #79c0ff; --t-comment: #8b949e;
   --t-title: #d2a8ff; --t-type: #ffa657; --t-attr: #7ee787; --t-meta: #d2a8ff;
   --t-add-bg: #12261e; --t-del-bg: #2d1517;
@@ -53,7 +54,7 @@
     --bg: #17171a; --panel: #1e1e22; --fg: #e6e6e6; --muted: #9aa0a6; --border: #33343a;
     --link: #6cb2ff; --accent: #f0884a; --accent-soft: #2a211b; --quote-bg: #231f1c;
     --icode-bg: #2b2420; --icode-fg: #ffb38a; --code-bg: #131316; --code-head: #1a1a1f;
-    --th-bg: #28282e; --zebra: #212126; --btn-bg: #26262b; --btn-hover: #31313a; --shadow: none; --mask-mark: #a68a00; --mask-mark-fg: #fff;
+    --th-bg: #28282e; --zebra: #212126; --btn-bg: #26262b; --btn-hover: #31313a; --shadow: none; --mask-mark: #a68a00; --mask-mark-fg: #fff; --selection: #264f78;
     --t-keyword: #ff7b72; --t-string: #a5d6ff; --t-number: #79c0ff; --t-comment: #8b949e;
     --t-title: #d2a8ff; --t-type: #ffa657; --t-attr: #7ee787; --t-meta: #d2a8ff;
     --t-add-bg: #12261e; --t-del-bg: #2d1517;
@@ -72,7 +73,8 @@ body {
   display: flex;
   flex-direction: column;
 }
-::selection { background: var(--accent-soft); }
+/* 選択色は地の色(--panel / --code-bg)とはっきり差が付く専用の色にする。文字色は変えない。 */
+::selection { background: var(--selection); }
 button, input, textarea { font: inherit; color: inherit; }
 button:focus-visible, .file-btn:focus-within, textarea:focus-visible, input:focus-visible, pre:focus-visible, summary:focus-visible {
   outline: 2px solid var(--link);
