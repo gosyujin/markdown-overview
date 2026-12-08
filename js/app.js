@@ -15,6 +15,7 @@
   var TableText = window.MDO.TableText;
   var Slug = window.MDO.Slug;
   var TabTitle = window.MDO.TabTitle;
+  var Toc = window.MDO.Toc;
 
   function $(sel) { return document.querySelector(sel); }
 
@@ -29,7 +30,7 @@
     saveEnc: $('#rules-save-enc'), savePlain: $('#rules-save-plain'), rulesClear: $('#rules-clear')
   };
 
-  var state = { mode: 'raw', rules: [], ruleErrors: [], theme: 'auto' };
+  var state = { mode: 'raw', rules: [], ruleErrors: [], theme: 'auto', tocOpen: true };
 
   /* ======================= サニタイズ設定 ======================= */
 
@@ -150,11 +151,20 @@
 
   function enhance(root) {
     // 見出しに GitHub 互換の id を付ける（ページ内リンク #slug の飛び先）
+    // 記号だけの見出しは slug が空になるので、slug には現れない「.」で始まる連番を代わりに使う（目次から飛べるように）
     var slugger = Slug.createSlugger();
+    var noSlug = 0;
+    var headings = [];
     root.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
-      var s = slugger(Mask.stripMarks(h.textContent));
-      if (s) h.id = ANCHOR_PREFIX + s;
+      var s = slugger(Mask.stripMarks(h.textContent)) || '.' + (++noSlug);
+      h.id = ANCHOR_PREFIX + s;
+      var text = h.textContent.replace(/\s+/g, ' ').trim();
+      if (text) headings.push({ level: Number(h.tagName.charAt(1)), text: text, slug: s });
     });
+
+    // 目次を文頭に置く。中のリンクは下のリンク処理でページ内リンクになる
+    var toc = buildToc(headings);
+    if (toc) root.insertBefore(toc, root.firstChild);
 
     // リンク: http(s)/mailto は別タブで開き referrer を送らない。#〜 はページ内リンク。それ以外は無効化
     root.querySelectorAll('a').forEach(function (a) {
@@ -195,6 +205,41 @@
 
     root.querySelectorAll('pre').forEach(wrapCode);
     root.querySelectorAll('table').forEach(wrapTable);
+  }
+
+  /* ----------- 目次 ----------- */
+
+  var TOC_MIN = 2; // 見出しがこれより少ない文書には目次を付けない
+
+  function tocList(nodes) {
+    var ul = document.createElement('ul');
+    nodes.forEach(function (n) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.setAttribute('href', '#' + n.slug);
+      a.textContent = n.text; // Mask 中の目印文字もそのまま入れる（後段の highlightMasked がマーカーにする）
+      li.appendChild(a);
+      if (n.children.length) li.appendChild(tocList(n.children));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  // headings: 文書順の [{ level, text, slug }]。開閉の状態は描画し直しても引き継ぐ
+  function buildToc(headings) {
+    if (headings.length < TOC_MIN) return null;
+    var nav = document.createElement('nav');
+    nav.className = 'toc';
+    nav.setAttribute('aria-label', '目次');
+    var details = document.createElement('details');
+    details.open = state.tocOpen;
+    details.addEventListener('toggle', function () { state.tocOpen = details.open; });
+    var summary = document.createElement('summary');
+    summary.textContent = '目次';
+    details.appendChild(summary);
+    details.appendChild(tocList(Toc.tree(headings)));
+    nav.appendChild(details);
+    return nav;
   }
 
   var LANG_ALIAS = {

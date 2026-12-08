@@ -234,6 +234,18 @@ body.is-dragging #input-pane { outline: 3px dashed var(--accent); outline-offset
 }
 .md del { color: var(--muted); }
 
+/* ---------- 目次（見出しから自動生成して文頭に置く） ---------- */
+.md .toc {
+  margin-bottom: 1.6em; padding: .45em 1em;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+}
+.md .toc summary { cursor: pointer; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.md .toc ul { list-style: none; margin: 0; padding-left: 1.2em; font-size: .92rem; line-height: 1.6; }
+.md .toc details > ul { padding-left: 0; margin: .35em 0 .25em; }
+.md .toc li { margin: .2em 0; }
+.md .toc a { text-decoration: none; }
+.md .toc a:hover { text-decoration: underline; }
+
 /* 空表示 */
 .md .empty { color: var(--muted); }
 .md .empty-title { font-size: 1.05rem; }
